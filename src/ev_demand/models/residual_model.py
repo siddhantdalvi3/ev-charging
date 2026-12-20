@@ -16,7 +16,7 @@ class ResidualCorrectionModel:
     estimator: Pipeline | None = None
 
     def fit(self, frame: pd.DataFrame,
-            residual_target: pd.Series) -> "ResidualCorrectionModel":
+            residual_target: pd.Series) -> ResidualCorrectionModel:
         design = frame[self.feature_columns].copy()
 
         estimator = Pipeline([

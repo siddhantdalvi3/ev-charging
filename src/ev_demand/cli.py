@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from rich.console import Console
 import typer
+from rich.console import Console
 
 from ev_demand.config import get_settings
-from ev_demand.data_sources.demand_ingest import DemandIngestionError
-from ev_demand.data_sources.demand_ingest import ingest_public_demand
+from ev_demand.data_sources.demand_ingest import DemandIngestionError, ingest_public_demand
 from ev_demand.data_sources.weather_ingest import ingest_weather_history
 from ev_demand.pipeline import persist_training_frame, predict_horizon, train_and_evaluate
 
@@ -49,7 +48,8 @@ def pull_data() -> None:
 
     console.print(
         "[bold green]Data pull complete.[/bold green] "
-        f"Demand rows={len(demand):,}, weather rows={len(weather):,}, training rows={len(training):,}."
+        f"Demand rows={len(demand):,}, weather rows={len(weather):,}, "
+        f"training rows={len(training):,}."
     )
 
 

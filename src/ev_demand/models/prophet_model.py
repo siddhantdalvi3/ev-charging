@@ -14,7 +14,7 @@ class RegionalProphetModel:
     regressor_columns: list[str]
     model: Prophet | None = None
 
-    def fit(self, frame: pd.DataFrame) -> "RegionalProphetModel":
+    def fit(self, frame: pd.DataFrame) -> RegionalProphetModel:
         train = frame[["ds", "y", *self.regressor_columns]].copy()
         train = train.dropna(subset=["ds", "y", *self.regressor_columns])
 

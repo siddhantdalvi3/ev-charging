@@ -6,6 +6,23 @@ Forecast daily regional EV charging electricity demand for Germany using:
 - scikit-learn (residual correction)
 - Open-Meteo weather APIs (external regressors)
 
+## Data used so far
+
+The pipeline expects daily charging demand per region. Open daily charging data for Germany was not available, so the current run uses Elaad's public outlook for the Netherlands (`outlook_personenautos_2024Q1.xlsb`): the projected number of electric cars per region, one value a year from 2023 to 2050.
+
+On that data the holdout is the last 7 yearly values. The hybrid model beats a naive last-value forecast in 5 of 6 regions:
+
+| Region | Model sMAPE | Naive sMAPE |
+| --- | ---: | ---: |
+| Noord | 10.9% | 55.0% |
+| G4 | 11.6% | 33.1% |
+| Zuidwest | 15.5% | 23.0% |
+| Oost | 15.6% | 33.4% |
+| Zuid | 16.6% | 31.1% |
+| Noordwest | 21.6% | 19.8% |
+
+These targets are themselves projections, not measurements, so the numbers show the pipeline works rather than how well it predicts real demand.
+
 ## Approach
 
 - Prophet models the trend and weekly and yearly seasonality, which keeps the forecast easy to explain.

@@ -117,7 +117,8 @@ def train_and_evaluate(
         holdout_days: int = 30) -> tuple[pd.DataFrame, pd.DataFrame]:
     if not settings.training_frame_path.exists():
         raise FileNotFoundError(
-            "Training frame not found. Run pull-data first to build data/processed/training_frame.parquet."
+            "Training frame not found. "
+            "Run pull-data first to build data/processed/training_frame.parquet."
         )
 
     training_frame = pd.read_parquet(settings.training_frame_path)
