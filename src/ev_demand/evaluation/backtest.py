@@ -23,17 +23,31 @@ def compute_metrics(y_true: pd.Series, y_pred: pd.Series) -> dict[str, float]:
     }
 
 
+def naive_weekly_forecast(region_frame: pd.DataFrame, holdout_days: int) -> pd.Series:
+    """Repeat the last week before the holdout across the whole holdout.
+
+    This is what a seasonal naive forecast knows on the day it is made: it never
+    sees actual values from inside the holdout window.
+    """
+    sorted_frame = region_frame.sort_values("ds")
+    train_y = sorted_frame["y"].iloc[:-holdout_days].to_numpy()
+    if len(train_y) < 7:
+        return pd.Series(np.nan, index=sorted_frame.index[-holdout_days:])
+    last_week = train_y[-7:]
+    repeated = np.resize(last_week, holdout_days)
+    return pd.Series(repeated, index=sorted_frame.index[-holdout_days:])
+
+
 def evaluate_naive_weekly_baseline(region_frame: pd.DataFrame,
                                    holdout_days: int) -> dict[str, float]:
-    sorted_frame = region_frame.sort_values("ds").copy()
-    sorted_frame["naive_pred"] = sorted_frame["y"].shift(7)
-
-    test_frame = sorted_frame.tail(holdout_days).dropna(subset=["naive_pred"])
-    if test_frame.empty:
+    sorted_frame = region_frame.sort_values("ds")
+    test_frame = sorted_frame.tail(holdout_days)
+    naive_pred = naive_weekly_forecast(sorted_frame, holdout_days)
+    if naive_pred.isna().all():
         return {
             "mae": float("nan"),
             "rmse": float("nan"),
             "smape": float("nan")
         }
 
-    return compute_metrics(test_frame["y"], test_frame["naive_pred"])
+    return compute_metrics(test_frame["y"], naive_pred)

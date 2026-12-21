@@ -5,7 +5,7 @@ import pandas as pd
 
 
 def add_calendar_features(frame: pd.DataFrame,
-                          country: str = "DE") -> pd.DataFrame:
+                          country: str = "US") -> pd.DataFrame:
     enriched = frame.copy()
     enriched["ds"] = pd.to_datetime(enriched["ds"])
 
@@ -26,7 +26,7 @@ def add_calendar_features(frame: pd.DataFrame,
 def build_training_frame(
     demand_frame: pd.DataFrame,
     weather_frame: pd.DataFrame,
-    country: str = "DE",
+    country: str = "US",
 ) -> pd.DataFrame:
     weather_columns = ["temp_mean_c", "precip_mm", "wind_max_kmh"]
     merged = demand_frame.merge(weather_frame, on=["ds", "region"], how="left")
@@ -53,8 +53,8 @@ def build_training_frame(
     merged = merged.sort_values(["region", "ds"]).reset_index(drop=True)
     merged["y_lag_1"] = merged.groupby("region")["y"].shift(1)
     merged["y_lag_7"] = merged.groupby("region")["y"].shift(7)
-    merged["y_roll_7"] = (merged.groupby("region")["y"].shift(1).rolling(
-        window=7, min_periods=3).mean().reset_index(0, drop=True))
+    merged["y_roll_7"] = merged.groupby("region")["y"].transform(
+        lambda s: s.shift(1).rolling(window=7, min_periods=3).mean())
 
     return merged
 
