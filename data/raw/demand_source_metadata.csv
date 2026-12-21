@@ -1,2 +1,2 @@
 source_url,rows,start_ds,end_ds,regions
-data/raw/outlook_personenautos_2024Q1.xlsb,168,2023-01-01,2050-01-01,6
+data/raw/boulder_daily_demand.csv,9641,2018-01-01,2023-08-31,5

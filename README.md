@@ -1,42 +1,61 @@
 # EV Charging Demand Forecast
 
-Forecast daily regional EV charging electricity demand for Germany using:
+Forecast daily electricity demand at public EV chargers, using real charging sessions from the City of Boulder, Colorado.
 
-- Prophet (time-series baseline)
-- scikit-learn (residual correction)
-- Open-Meteo weather APIs (external regressors)
+- Prophet for trend and weekly and yearly seasonality
+- A scikit-learn gradient boosting model that corrects Prophet's errors using weather
+- Daily weather from the Open-Meteo archive, and US public holidays
 
-## Data used so far
+![Daily charging energy at Boulder's public chargers, actual vs forecast](docs/holdout_forecast.png)
 
-The pipeline expects daily charging demand per region. Open daily charging data for Germany was not available, so the current run uses Elaad's public outlook for the Netherlands (`outlook_personenautos_2024Q1.xlsb`): the projected number of electric cars per region, one value a year from 2023 to 2050.
+## Data
 
-On that data the holdout is the last 7 yearly values. The hybrid model beats a naive last-value forecast in 5 of 6 regions:
+[Electric Vehicle Charging Station Data](https://open-data.bouldercolorado.gov/) from the City of Boulder open data portal (CC0): one row per charging session at city-owned public chargers. `scripts/prepare_boulder.py` downloads all 148,136 sessions and sums the energy per day for:
 
-| Region | Model sMAPE | Naive sMAPE |
-| --- | ---: | ---: |
-| Noord | 10.9% | 55.0% |
-| G4 | 11.6% | 33.1% |
-| Zuidwest | 15.5% | 23.0% |
-| Oost | 15.6% | 33.4% |
-| Zuid | 16.6% | 31.1% |
-| Noordwest | 21.6% | 19.8% |
+| Region | What it covers | Days |
+| --- | --- | ---: |
+| `boulder_total` | all city chargers | 2,069 |
+| `gillaspie` | 1360 Gillaspie Dr | 2,025 |
+| `north_broadway` | 3172 Broadway | 1,836 |
+| `pearl_st` | 1500 Pearl St | 1,986 |
+| `spruce_st` | 1100 Spruce St | 1,725 |
 
-These targets are themselves projections, not measurements, so the numbers show the pipeline works rather than how well it predicts real demand.
+The four sites are the ones with sessions from 2018 onwards. A day without sessions counts as zero demand. When a site has no sessions for 14 days or more in a row, it was closed or out of service (spring 2020, or Spruce St for most of the second half of 2022), so those days are left out.
+
+The series runs from January 2018 to 31 August 2023. From September 2023 the number of sessions halves at every site at once, while the number of reporting stations goes up. I couldn't find the cause documented anywhere, so the data stops before that break. Run `prepare_boulder.py --end-date none` to keep everything.
+
+## Results
+
+The last 90 days of each region are held out (3 June to 31 August 2023; from 2 May at Pearl St, which was out of service for a month). The baseline repeats the last week before the holdout.
+
+| Region | Mean kWh/day | Model MAE | Naive MAE | Model sMAPE | Naive sMAPE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `boulder_total` | 1,474 | **206** | 314 | **14.3%** | 23.0% |
+| `gillaspie` | 190 | **79** | 106 | **48.9%** | 61.9% |
+| `north_broadway` | 126 | **52** | 58 | **43.3%** | 49.3% |
+| `pearl_st` | 89 | **42** | 57 | **52.8%** | 88.8% |
+| `spruce_st` | 72 | **28** | 41 | **45.9%** | 58.2% |
+
+- **City-wide**, the model is about a third more accurate than the baseline. It follows the level and the summer rise but smooths over day-to-day swings.
+- **Single sites** are much noisier, since a few long sessions can double a day's energy. The model still beats the baseline at all four, but its errors are 40–50% of a typical day.
+- The holdout uses observed weather, as if the weather forecast were perfect, so real forecasts would be somewhat less accurate.
 
 ## Approach
 
-- Prophet models the trend and weekly and yearly seasonality, which keeps the forecast easy to explain.
-- A scikit-learn model then learns what Prophet gets wrong, using weather as extra input.
-- Weather comes from the free Open-Meteo API, and every step can be rerun from the command line.
+- Prophet models the trend, weekly and yearly seasonality, holidays and weather.
+- A gradient boosting model learns what Prophet gets wrong from calendar and weather features. Lagged demand is left out, so a 90-day forecast doesn't depend on values it wouldn't have.
+- Every step runs from the command line.
 
 ## Project layout
 
 - `src/ev_demand/` core package
-- `data/raw/` ingested demand + weather data
-- `data/processed/` aligned modeling datasets
-- `artifacts/models/` saved model artifacts
+- `scripts/prepare_boulder.py` downloads the Boulder sessions and builds daily demand
+- `scripts/plot_holdout.py` draws the chart above
+- `data/raw/` demand and weather data
+- `data/processed/` aligned modelling dataset
+- `artifacts/models/` saved models
 - `artifacts/reports/` evaluation and forecast outputs
-- `tests/` schema and feature pipeline tests
+- `tests/` tests
 
 ## Setup (uv)
 
@@ -45,44 +64,26 @@ uv sync
 cp .env.example .env
 ```
 
-Update `.env` with `DEMAND_DATA_URL` as either a public dataset URL or a local file path.
-If the source is Excel (`.xlsx` or `.xlsb`), optionally set `DEMAND_EXCEL_SHEET`.
-
-Examples:
+Build the daily demand file from the Boulder data (about a minute):
 
 ```bash
-DEMAND_DATA_URL=/Users/you/Downloads/OUTLOOK_PASSENGERSAUTOS_2024Q1.XLSB
-DEMAND_EXCEL_SHEET=0
+uv run python scripts/prepare_boulder.py
 ```
 
-For Elaad outlook files where columns are Dutch and yearly, provide explicit mapping:
-
-```bash
-DEMAND_DATA_URL=/path/to/outlook_personenautos_2024Q1.xlsb
-DEMAND_EXCEL_SHEET=outlook_personenautos_2024Q1
-DEMAND_DATE_COLUMN=Jaar
-DEMAND_REGION_COLUMN=gemeente
-DEMAND_TARGET_COLUMN=aantal_evs_M
-```
+`.env.example` already points at that file. To use another source, set `DEMAND_DATA_URL` to a URL or local path (CSV, Parquet, XLSX or XLSB) and map its columns with `DEMAND_DATE_COLUMN`, `DEMAND_REGION_COLUMN` and `DEMAND_TARGET_COLUMN`.
 
 ## Run pipeline
 
-Pull demand + weather data and build aligned datasets:
+Load demand, fetch weather and build the training dataset:
 
 ```bash
 uv run ev-demand pull-data
 ```
 
-Train Prophet + residual model and generate evaluation metrics:
+Train the models and write holdout metrics:
 
 ```bash
-uv run ev-demand train
-```
-
-If you are using yearly outlook data (for example Elaad outlook XLSB), use a smaller holdout window:
-
-```bash
-uv run ev-demand train --holdout-days 7
+uv run ev-demand train --holdout-days 90
 ```
 
 Generate a 30-day forecast:
@@ -113,5 +114,4 @@ The pipeline standardizes these to:
 
 ## Notes
 
-- Open-Meteo does not require an API key for the endpoints used.
-- If direct German EV charging demand is sparse for your selected source, use a documented proxy target as a fallback and record assumptions in the report.
+- Open-Meteo doesn't need an API key for the endpoints used.

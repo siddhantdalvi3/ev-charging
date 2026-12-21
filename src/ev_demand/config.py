@@ -28,16 +28,17 @@ class Settings(BaseSettings):
 
     weather_timeout_seconds: int = 30
 
-    target_country: str = "DE"
+    target_country: str = "US"
     forecast_horizon_days: int = 30
 
-    # Daily regional defaults (major German cities as regional proxies)
+    # Weather location for each demand region. All Boulder regions are within a
+    # few kilometres of each other, so they share the city's coordinates.
     region_coordinates: dict[str, tuple[float, float]] = {
-        "berlin": (52.5200, 13.4050),
-        "hamburg": (53.5511, 9.9937),
-        "munich": (48.1374, 11.5755),
-        "cologne": (50.9375, 6.9603),
-        "frankfurt": (50.1109, 8.6821),
+        "boulder_total": (40.0150, -105.2705),
+        "gillaspie": (40.0150, -105.2705),
+        "north_broadway": (40.0150, -105.2705),
+        "pearl_st": (40.0150, -105.2705),
+        "spruce_st": (40.0150, -105.2705),
     }
 
     @property

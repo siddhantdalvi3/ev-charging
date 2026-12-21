@@ -17,6 +17,8 @@ htmlcov/
 
 # Data and artifacts
 data/raw/*.parquet
+data/raw/*.csv
+!data/raw/demand_source_metadata.csv
 data/raw/*.xlsb
 data/processed/*.parquet
 artifacts/models/
