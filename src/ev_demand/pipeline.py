@@ -254,7 +254,10 @@ def predict_horizon(settings: Settings,
         weather_columns + calendar_columns
     ].mean()
 
-    model_regions = _available_model_regions(settings)
+    # Only regions in the current demand data; models left over from an older
+    # dataset would otherwise be forecast too.
+    demand_regions = set(demand_frame["region"].astype(str))
+    model_regions = [r for r in _available_model_regions(settings) if r in demand_regions]
     if not model_regions:
         raise FileNotFoundError(
             "No trained model artifacts found. Run train before predict."

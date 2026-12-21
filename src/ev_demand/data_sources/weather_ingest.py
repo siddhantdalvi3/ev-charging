@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import requests
@@ -123,15 +123,28 @@ def fetch_weather_forecast(settings: Settings, start_date: date,
 
     # Open-Meteo free forecast endpoint supports up to 16 days.
     forecast_days = max(1, min(16, (end_date - start_date).days + 1))
+    # A window that has already passed (data that ends in the past) uses observed
+    # weather from the archive, since the forecast endpoint only covers recent days.
+    window_in_past = end_date < date.today() - timedelta(days=7)
 
     records: list[pd.DataFrame] = []
     for region, (lat, lon) in settings.region_coordinates.items():
-        weather = _fetch_forecast_weather(
-            latitude=lat,
-            longitude=lon,
-            forecast_days=forecast_days,
-            timeout=settings.weather_timeout_seconds,
-        )
+        if window_in_past:
+            weather = _fetch_daily_weather(
+                endpoint=_ARCHIVE_URL,
+                latitude=lat,
+                longitude=lon,
+                start_date=start_date,
+                end_date=end_date,
+                timeout=settings.weather_timeout_seconds,
+            )
+        else:
+            weather = _fetch_forecast_weather(
+                latitude=lat,
+                longitude=lon,
+                forecast_days=forecast_days,
+                timeout=settings.weather_timeout_seconds,
+            )
         weather["region"] = region
         records.append(weather)
 
